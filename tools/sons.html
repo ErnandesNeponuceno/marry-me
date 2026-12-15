@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Marry Me - teste de sons</title>
+<style>
+    body { font-family: system-ui, sans-serif; background: #1a0f1f; color: #f4e9f1; margin: 0; padding: 24px; }
+    h1 { font-size: 22px; margin: 0 0 4px; }
+    p.dica { color: #c9b6c6; margin: 0 0 20px; max-width: 760px; line-height: 1.4; }
+    .grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; }
+    .card { background: #2a1a30; border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 8px; }
+    .cena { height: 130px; border-radius: 8px; display: flex; align-items: center; justify-content: center; gap: 6px;
+            background: linear-gradient(#e58aa7, #fdeec0); overflow: hidden; }
+    .cena.noite { background: linear-gradient(#434875, #aeb3e0); }
+    .cena.ceu { background: linear-gradient(#3d2f73, #ffdb94); }
+    .cena img { max-height: 118px; max-width: 46%; object-fit: contain; }
+    .fogos { width: 90px; height: 90px; border-radius: 50%;
+             background: radial-gradient(circle, #fff 0 6%, #ffd166 7% 14%, transparent 15%),
+                         conic-gradient(from 0deg, #ff4d6d, #ffd166, #9ae0ff, #ff9ec4, #ff4d6d); opacity: .9;
+             -webkit-mask: radial-gradient(circle, transparent 0 22%, #000 23%); mask: radial-gradient(circle, transparent 0 22%, #000 23%); }
+    h2 { font-size: 16px; margin: 0; }
+    .arq { font-family: monospace; font-size: 12px; color: #ffd166; }
+    .quando { font-size: 13px; color: #d9c9d6; line-height: 1.35; min-height: 52px; }
+    .botoes { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    button { background: #ff4d6d; color: #fff; border: 0; border-radius: 8px; padding: 8px 14px; font-size: 14px; cursor: pointer; }
+    button.sec { background: #4a3556; }
+    button:active { transform: scale(.97); }
+    label.arquivo { font-size: 12px; color: #c9b6c6; cursor: pointer; text-decoration: underline; }
+    label.arquivo input { display: none; }
+    .nome-outro { font-size: 11px; color: #9ae0ff; }
+    .topo { display: flex; gap: 12px; align-items: center; margin-bottom: 16px; }
+</style>
+</head>
+<body>
+<h1>Teste de sons do Marry Me</h1>
+<p class="dica">Cada cartão mostra a cena em que o som toca. Use <b>Tocar atual</b> para ouvir o arquivo de
+    <code>assets/sounds</code> e <b>Testar outro arquivo</b> para ouvir um som seu (ele só toca aqui, não troca nada).
+    Para trocar de verdade, salve o arquivo em <code>assets/sounds</code> com o mesmo nome do cartão.</p>
+<div class="topo">
+    <button id="todos" class="sec">Tocar todos em sequência</button>
+    <span style="font-size:13px;color:#c9b6c6">Volume</span>
+    <input id="vol" type="range" min="0" max="1" step="0.05" value="0.8">
+</div>
+<div class="grade" id="grade"></div>
+
+<script>
+const G = '../assets/game/';
+// nome do arquivo, título, cena (texto), fundo e imagens mostradas
+const SONS = [
+    ['jump', 'Pulo', 'O jogador aperta o botão de pular.', '', ['personagens/noivo/noivo-frame-5']],
+    ['ring', 'Aliança', 'O jogador encosta numa aliança e soma 100 pontos.', '', ['anel/anel-frame-1']],
+    ['heart', 'Beijo lançado', 'O jogador aperta o botão de poder e lança um coração.', '', ['personagens/noivo/noivo-frame-7', 'ui/coracao']],
+    ['hit', 'Dano', 'O jogador leva dano de um vilão, de um tiro ou cai no abismo.', '', ['personagens/noivo/noivo-frame-8']],
+    ['stomp', 'Pisão / vilão atingido', 'O jogador pisa num vilão ou o acerta com um beijo.', '', ['personagens/boleto/boleto-frame-1', 'personagens/chefe/chefe-frame-1']],
+    ['fire', 'Bola de fogo', 'O cartão de crédito termina de carregar e atira. Também toca quando o Cancelamento solta um ataque.', 'ceu', ['personagens/cartao/cartao-frame-4', 'personagens/cartao/bola-fogo-1']],
+    ['charge', 'Carregando o tiro', 'O cartão para e começa a carregar a bola de fogo. O Cancelamento também usa ao preparar um ataque.', 'ceu', ['personagens/cartao/cartao-frame-5', 'vilao-ataques/magia-conjuracao-1']],
+    ['shutter', 'Câmera fotográfica', 'O jogador pega a câmera e todos os vilões congelam (fases 3 a 5).', 'noite', ['items/camera-2']],
+    ['throw', 'Arremesso da garrafa', 'O convidado inconveniente arremessa a garrafa (fases 3 a 5).', 'noite', ['personagens/convidado/windup-2', 'personagens/convidado/flying-bottle']],
+    ['glass', 'Garrafa quebrando', 'A garrafa bate no chão, numa plataforma ou no jogador, ou é atingida por um beijo.', 'noite', ['personagens/convidado/bottle-breaking-2']],
+    ['bouquet', 'Buquê (poder)', 'O jogador pega o buquê e fica invencível por 10 segundos.', '', ['items/buque']],
+    ['life', 'Vida extra', 'O jogador pega um coração de vida (também o prêmio ao derrotar o Cancelamento).', '', ['ui/coracao']],
+    ['firework', 'Fogos', 'Fogos de artifício estouram na comemoração do final de cada fase.', 'ceu', [null]],
+    ['proposal', 'Música do pedido', 'Começa a cena final: o pedido (fase 1) ou a comemoração (fases 2 a 5). Toca por uns 5 segundos.', 'ceu', ['personagens/noivo/noivo-frame-10', 'personagens/noiva2/noiva2-frame-9']],
+    ['win', 'Marcha nupcial', 'Final feliz: a tela de vitória e a derrota do Cancelamento.', 'ceu', ['construcoes/altar-2', 'personagens/padre/padre-6']]
+];
+
+// sons que não são .wav (troque aqui se usar outro formato)
+const EXT = {};
+const arquivo = n => n + '.' + (EXT[n] || 'wav');
+
+const grade = document.getElementById('grade');
+const vol = document.getElementById('vol');
+const tocando = [];
+
+function tocar(src, onEnd) {
+    const a = new Audio(src);
+    a.volume = Number(vol.value);
+    a.onended = onEnd || null;
+    a.play().catch(() => {});
+    tocando.push(a);
+    return a;
+}
+
+SONS.forEach(([nome, titulo, quando, fundo, imgs]) => {
+    const c = document.createElement('div');
+    c.className = 'card';
+    const cena = imgs.map(i => i ? `<img src="${G}${i}.png" alt="">` : '<div class="fogos"></div>').join('');
+    c.innerHTML = `<div class="cena ${fundo}">${cena}</div>
+        <h2>${titulo}</h2><div class="arq">assets/sounds/${arquivo(nome)}</div>
+        <div class="quando">${quando}</div>
+        <div class="botoes">
+            <button data-nome="${nome}">Tocar atual</button>
+            <label class="arquivo">Testar outro arquivo<input type="file" accept="audio/*"></label>
+        </div>
+        <div class="nome-outro"></div>`;
+    c.querySelector('button').onclick = () => tocar(`../assets/sounds/${arquivo(nome)}`);
+    const input = c.querySelector('input');
+    input.onchange = () => {
+        const f = input.files[0];
+        if (!f) return;
+        const url = URL.createObjectURL(f);
+        c.querySelector('.nome-outro').textContent = 'Seu arquivo: ' + f.name;
+        // botão extra para ouvir o arquivo escolhido e comparar
+        let b = c.querySelector('button.outro');
+        if (!b) {
+            b = document.createElement('button');
+            b.className = 'sec outro';
+            c.querySelector('.botoes').insertBefore(b, c.querySelector('label'));
+        }
+        b.textContent = 'Tocar o seu';
+        b.onclick = () => tocar(url);
+        tocar(url);
+    };
+    grade.appendChild(c);
+});
+
+document.getElementById('todos').onclick = () => {
+    let i = 0;
+    const proximo = () => { if (i < SONS.length) tocar(`../assets/sounds/${arquivo(SONS[i++][0])}`, () => setTimeout(proximo, 300)); };
+    proximo();
+};
+vol.oninput = () => tocando.forEach(a => { a.volume = Number(vol.value); });
+</script>
+</body>
+</html>
